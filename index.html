@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liga eFootball - Manajemen Jadwal & Klasemen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #eef2f9;
+      color: #0f172a;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .tab-active {
+      background: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+    }
+    .card-shadow {
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12);
+    }
+    .export-area {
+      background: #ffffff;
+    }
+    .badge-w { background: #059669; color: #ffffff; }
+    .badge-d { background: #d97706; color: #ffffff; }
+    .badge-l { background: #dc2626; color: #ffffff; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Mode Export HD agar nama klub tidak terpotong sama sekali */
+    .exporting-hd {
+      width: 1080px !important;
+      max-width: none !important;
+      border-radius: 16px !important;
+      padding: 28px !important;
+      box-shadow: none !important;
+      background: #ffffff !important;
+    }
+    .exporting-hd #matchesList {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 14px !important;
+    }
+    .exporting-hd .club-name-text {
+      white-space: normal !important;
+      overflow: visible !important;
+      text-overflow: unset !important;
+      word-break: break-word !important;
+      line-height: 1.25 !important;
+      font-size: 14px !important;
+    }
+    .exporting-hd .export-hide {
+      display: none !important;
+    }
+    .exporting-hd .table-scroll-wrap {
+      overflow: visible !important;
+    }
+    .exporting-hd table {
+      width: 100% !important;
+      min-width: 0 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-700 to-indigo-800 text-white flex items-center justify-center shadow-md shadow-blue-600/25 shrink-0">
+          <i data-lucide="trophy" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-tight">LIGA EFOOTBALL</h1>
+          <p class="text-xs text-slate-600 font-medium">Klasemen Otomatis & Jadwal Pekan 1–19</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+          <span>Tersimpan Lokal</span>
+        </span>
+        <button onclick="loadFromCloud()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 transition">
+          <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+          <span>Muat Cloud</span>
+        </button>
+        <button onclick="saveToCloud()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-700 text-white hover:bg-blue-800 transition shadow-sm">
+          <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+          <span>Simpan Cloud</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-6xl mx-auto px-4 pb-3 overflow-x-auto no-scrollbar">
+      <div class="inline-flex gap-2 min-w-max">
+        <button onclick="switchTab('standings')" id="tab-standings" class="tab-active inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="list-ordered" class="w-4 h-4"></i> Klasemen
+        </button>
+        <button onclick="switchTab('schedule')" id="tab-schedule" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i> Jadwal & Skor (1–19)
+        </button>
+        <button onclick="switchTab('clubs')" id="tab-clubs" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          <i data-lucide="shield" class="w-4 h-4"></i> Manajemen Klub
+        </button>
+        <button onclick="switchTab('settings')" id="tab-settings" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i> Sync & Pengaturan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 pt-6 space-y-6">
+
+    <!-- Quick Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Klub</p>
+        <p id="statClubs" class="text-2xl font-extrabold text-slate-900 mt-1">20</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Jadwal</p>
+        <p id="statMatches" class="text-2xl font-extrabold text-slate-900 mt-1">190</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Skor Terinput</p>
+        <p id="statPlayed" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 card-shadow">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pemimpin Klasemen</p>
+        <p id="statLeader" class="text-base sm:text-lg font-extrabold text-blue-700 mt-1 truncate">-</p>
+      </div>
+    </div>
+
+    <!-- SECTION: KLASEMEN -->
+    <section id="section-standings" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Klasemen Sementara</h2>
+          <p class="text-xs text-slate-600">Otomatis diperbarui setiap kali skor diinput atau direvisi. Urutan: Poin → SG → GM → Nama Klub.</p>
+        </div>
+        <button onclick="exportElementAsImage('standingsExportArea', 'Klasemen-Liga-eFootball.png')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+          <i data-lucide="image-down" class="w-4 h-4"></i> Simpan Gambar Klasemen (HD)
+        </button>
+      </div>
+
+      <div id="standingsExportArea" class="export-area rounded-2xl border border-slate-300 card-shadow overflow-hidden p-4 sm:p-6">
+        <!-- Header Banner Klasemen Tajam & Kontras -->
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 rounded-xl p-4 sm:p-5 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-white">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-base shadow-sm">LE</div>
+            <div>
+              <h3 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">KLASEMEN LIGA EFOOTBALL</h3>
+              <p class="text-xs text-blue-200 font-semibold" id="standingsSubtitle">Update Otomatis • Pekan 1–19</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-bold flex-wrap">
+            <span class="inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-200 px-2.5 py-1 rounded-lg border border-emerald-400/30">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span> Peringkat 1–4 (Juara / UCL)
+            </span>
+            <span class="inline-flex items-center gap-1.5 bg-rose-500/20 text-rose-200 px-2.5 py-1 rounded-lg border border-rose-400/30">
+              <span class="w-2.5 h-2.5 rounded-sm bg-rose-400"></span> Degradasi (Bottom 3)
+            </span>
+          </div>
+        </div>
+
+        <div class="table-scroll-wrap overflow-x-auto rounded-xl border border-slate-300">
+          <table class="w-full text-left border-collapse min-w-[700px]">
+            <thead>
+              <tr class="bg-slate-900 text-white text-[11px] font-extrabold uppercase tracking-wider">
+                <th class="py-3.5 px-3 text-center w-12">P</th>
+                <th class="py-3.5 px-3">Klub</th>
+                <th class="py-3.5 px-2 text-center w-11">T</th>
+                <th class="py-3.5 px-2 text-center w-11 text-emerald-300">M</th>
+                <th class="py-3.5 px-2 text-center w-11 text-amber-300">S</th>
+                <th class="py-3.5 px-2 text-center w-11 text-rose-300">K</th>
+                <th class="py-3.5 px-2 text-center w-12">GM</th>
+                <th class="py-3.5 px-2 text-center w-12">GK</th>
+                <th class="py-3.5 px-2 text-center w-12">SG</th>
+                <th class="py-3.5 px-3 text-center w-16 bg-blue-700 text-white">POIN</th>
+                <th class="py-3.5 px-3 text-center w-36">5 Terakhir</th>
+              </tr>
+            </thead>
+            <tbody id="standingsTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: JADWAL & SKOR -->
+    <section id="section-schedule" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 card-shadow flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="changeWeek(-1)" class="p-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <select id="weekSelector" onchange="selectWeek(this.value)" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </select>
+          <button onclick="changeWeek(1)" class="p-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-800 transition">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="openMatchModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-700 text-white hover:bg-blue-800 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Jadwal
+          </button>
+          <button onclick="exportElementAsImage('scheduleExportArea', 'Jadwal-Pekan-' + currentWeek + '-Liga-eFootball.png')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">
+            <i data-lucide="image-down" class="w-4 h-4"></i> Simpan Gambar Pekan (HD)
+          </button>
+        </div>
+      </div>
+
+      <div id="scheduleExportArea" class="export-area rounded-2xl border border-slate-300 card-shadow p-4 sm:p-6">
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-900 rounded-xl p-4 mb-4 flex items-center justify-between text-white">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black text-base shadow-sm">
+              <span id="weekBadgeNumber">P1</span>
+            </div>
+            <div>
+              <h3 class="text-lg sm:text-xl font-extrabold tracking-tight" id="scheduleHeading">JADWAL PEKAN 1</h3>
+              <p class="text-xs text-blue-200 font-semibold">LIGA EFOOTBALL • Hasil & Jadwal Pertandingan</p>
+            </div>
+          </div>
+          <span class="text-xs font-extrabold px-3.5 py-1.5 rounded-full bg-white/15 text-white border border-white/25" id="weekMatchCount">10 Laga</span>
+        </div>
+
+        <div id="matchesList" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- SECTION: MANAJEMEN KLUB -->
+    <section id="section-clubs" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 card-shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Manajemen Klub</h2>
+          <p class="text-xs text-slate-600">Tambah klub baru atau edit nama klub. Perubahan nama otomatis berlaku ke seluruh jadwal dan klasemen.</p>
+        </div>
+        <button onclick="openClubModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-700 text-white hover:bg-blue-800 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Klub Baru
+        </button>
+      </div>
+
+      <div id="clubsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- SECTION: PENGATURAN & SYNC -->
+    <section id="section-settings" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-shadow space-y-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+              <i data-lucide="link" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Koneksi Google Apps Script (Kode.gs)</h3>
+              <p class="text-xs text-slate-600">Terhubung otomatis ke endpoint Web App Anda.</p>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">URL Web App (Kode.gs)</label>
+            <input id="gasUrlInput" type="url" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveGasUrl()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition">Simpan URL</button>
+            <button onclick="saveToCloud()" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-700 text-white hover:bg-blue-800 transition">Sync ke Cloud (POST)</button>
+            <button onclick="loadFromCloud()" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">Muat dari Cloud (GET)</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 card-shadow space-y-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+              <i data-lucide="database" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Cadangan Data & Reset</h3>
+              <p class="text-xs text-slate-600">Export/import JSON atau generate ulang jadwal otomatis.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportJSON()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 transition">Download Backup JSON</button>
+            <label class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 transition cursor-pointer">
+              Import JSON
+              <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+            </label>
+            <button onclick="regenerateSchedule()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition">Acak Ulang Jadwal 1–19</button>
+            <button onclick="resetAllData()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">Reset ke Awal (20 Klub Excel)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 card-shadow space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">Contoh Kode.gs (Untuk Sinkronisasi JSON Penuh)</h3>
+          <button onclick="copyGasSnippet()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-700 transition">Salin Kode.gs</button>
+        </div>
+        <pre id="gasCodeSnippet" class="bg-slate-900 text-slate-100 p-4 rounded-xl text-xs overflow-x-auto leading-relaxed">function doGet(e) {
+  const props = PropertiesService.getScriptProperties();
+  const data = props.getProperty('LIGA_DATA') || '{}';
+  return ContentService.createTextOutput(data)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const body = e.postData.contents;
+    PropertiesService.getScriptProperties().setProperty('LIGA_DATA', body);
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: INPUT / REVISI SKOR -->
+  <div id="scoreModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Input / Revisi Skor</h3>
+        <button onclick="closeModal('scoreModal')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <input type="hidden" id="scoreMatchId" />
+      <p id="scoreMatchWeekLabel" class="text-xs font-bold text-blue-700 uppercase tracking-wider text-center"></p>
+
+      <div class="grid grid-cols-3 items-center gap-3">
+        <div class="text-center space-y-2">
+          <p id="scoreHomeName" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug"></p>
+          <input id="scoreHomeInput" type="number" min="0" placeholder="0" class="w-20 mx-auto text-center text-2xl font-extrabold py-2 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none" />
+        </div>
+        <div class="text-center font-extrabold text-slate-400 text-lg">VS</div>
+        <div class="text-center space-y-2">
+          <p id="scoreAwayName" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug"></p>
+          <input id="scoreAwayInput" type="number" min="0" placeholder="0" class="w-20 mx-auto text-center text-2xl font-extrabold py-2 rounded-xl border-2 border-slate-300 focus:border-blue-600 focus:outline-none" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 gap-2">
+        <button onclick="clearMatchScore()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">Hapus Skor</button>
+        <div class="flex gap-2">
+          <button onclick="closeModal('scoreModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+          <button onclick="submitScore()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 transition">Simpan Skor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH / EDIT JADWAL -->
+  <div id="matchModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="matchModalTitle" class="text-base font-extrabold text-slate-900">Tambah Jadwal Pertandingan</h3>
+        <button onclick="closeModal('matchModal')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <input type="hidden" id="editMatchId" />
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Pekan (1–19)</label>
+          <select id="matchWeekInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Klub Kandang (Home)</label>
+          <select id="matchHomeInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Klub Tandang (Away)</label>
+          <select id="matchAwayInput" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 gap-2">
+        <button id="deleteMatchBtn" onclick="deleteCurrentMatch()" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 transition">Hapus Laga</button>
+        <div class="flex gap-2 ml-auto">
+          <button onclick="closeModal('matchModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+          <button onclick="saveMatch()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 transition">Simpan Jadwal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TAMBAH / EDIT KLUB -->
+  <div id="clubModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="clubModalTitle" class="text-base font-extrabold text-slate-900">Tambah Klub Baru</h3>
+        <button onclick="closeModal('clubModal')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <input type="hidden" id="editClubId" />
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Klub</label>
+        <input id="clubNameInput" type="text" placeholder="Contoh: GARUDA FC" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeModal('clubModal')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+        <button onclick="saveClub()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 transition">Simpan Klub</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl"></div>
+
+  <script>
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxZLh61uaIKEItlb9x9HtVohZeA9nAK1QrAo577S0FSYMMj2CR3lHKiMTB_QyBKZGXWJg/exec';
+    const STORAGE_KEY = 'LIGA_EFOOTBALL_STATE_V1';
+    const GAS_URL_KEY = 'LIGA_EFOOTBALL_GAS_URL';
+
+    const INITIAL_CLUB_NAMES = [
+      'FALCONBGR',
+      'TULANYOO',
+      'BLACK TULIP',
+      'FOMOFC',
+      'TURNBULLS',
+      'NGEcrooTzy33',
+      'POTW ONLY',
+      'TUBRUK FC',
+      'BANU86',
+      'VØRTEX 78',
+      'CUPANG FC',
+      'NICEGUY22',
+      'PERSIBBANDUNG',
+      'PAKKUMIS',
+      'KONOHA FC',
+      'ANGONKURING',
+      'PARTYMIX',
+      'THE REDS',
+      'GENWIR FC',
+      'SANGUAN HABEK'
+    ];
+
+    let state = { clubs: [], matches: [] };
+    let currentWeek = 1;
+
+    function uid(prefix = 'id') {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+    }
+
+    function getClubInitials(name) {
+      const words = (name || '?').trim().split(/\s+/);
+      if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+      return name.slice(0, 2).toUpperCase();
+    }
+
+    function getClubColor(name) {
+      const colors = [
+        'from-blue-700 to-indigo-800',
+        'from-emerald-700 to-teal-800',
+        'from-rose-700 to-pink-800',
+        'from-amber-600 to-orange-700',
+        'from-violet-700 to-purple-800',
+        'from-cyan-700 to-sky-800',
+        'from-slate-700 to-slate-900',
+        'from-fuchsia-700 to-pink-800'
+      ];
+      let hash = 0;
+      for (let i = 0; i < (name || '').length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    function setSyncStatus(text, dotColor = 'bg-emerald-600') {
+      const badge = document.getElementById('syncStatusBadge');
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span><span>${text}</span>`;
+    }
+
+    function generateRoundRobin(clubs) {
+      const list = clubs.map(c => c.id);
+      if (list.length % 2 === 1) list.push(null);
+      const n = list.length;
+      const rounds = Math.min(19, n - 1);
+      const matches = [];
+      let rotating = [...list];
+
+      for (let round = 0; round < rounds; round++) {
+        const week = round + 1;
+        for (let i = 0; i < n / 2; i++) {
+          const homeId = rotating[i];
+          const awayId = rotating[n - 1 - i];
+          if (homeId && awayId) {
+            const flip = (round % 2 === 1 && i === 0);
+            matches.push({
+              id: uid('m'),
+              week,
+              homeId: flip ? awayId : homeId,
+              awayId: flip ? homeId : awayId,
+              homeScore: null,
+              awayScore: null
+            });
+          }
+        }
+        const last = rotating.pop();
+        rotating.splice(1, 0, last);
+      }
+      return matches;
+    }
+
+    function createInitialState() {
+      const clubs = INITIAL_CLUB_NAMES.map((name, i) => ({ id: 'club_' + (i + 1), name }));
+      const matches = generateRoundRobin(clubs);
+      return { clubs, matches };
+    }
+
+    function loadLocalState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.clubs) && Array.isArray(parsed.matches) && parsed.clubs.length > 0) {
+            state = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      state = createInitialState();
+      saveLocalState();
+    }
+
+    function saveLocalState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      setSyncStatus('Tersimpan Lokal', 'bg-emerald-600');
+    }
+
+    function getGasUrl() {
+      return localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+    }
+
+    function saveGasUrl() {
+      const val = document.getElementById('gasUrlInput').value.trim();
+      if (!val) return showToast('URL tidak boleh kosong.');
+      localStorage.setItem(GAS_URL_KEY, val);
+      showToast('URL Kode.gs berhasil disimpan.');
+    }
+
+    async function saveToCloud() {
+      const url = getGasUrl();
+      setSyncStatus('Menyinkronkan...', 'bg-amber-500 animate-pulse');
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(state)
+        });
+        setSyncStatus('Terkirim ke Cloud', 'bg-blue-600');
+        showToast('Data berhasil dikirim ke Google Apps Script.');
+      } catch (err) {
+        setSyncStatus('Gagal Sync Cloud', 'bg-rose-600');
+        showToast('Gagal menghubungi endpoint Kode.gs.');
+      }
+    }
+
+    async function loadFromCloud() {
+      const url = getGasUrl();
+      setSyncStatus('Memuat Cloud...', 'bg-amber-500 animate-pulse');
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && Array.isArray(data.clubs) && Array.isArray(data.matches) && data.clubs.length > 0) {
+          state = data;
+          saveLocalState();
+          renderAll();
+          setSyncStatus('Tersinkron Cloud', 'bg-emerald-600');
+          showToast('Data berhasil dimuat dari Cloud.');
+        } else {
+          setSyncStatus('Cloud Kosong / Format Berbeda', 'bg-amber-500');
+          showToast('Endpoint merespons, namun belum ada data JSON liga yang tersimpan.');
+        }
+      } catch (err) {
+        setSyncStatus('Gagal Muat Cloud', 'bg-rose-600');
+        showToast('Gagal memuat dari Cloud. Pastikan doGet() mengembalikan JSON & izin Web App: Anyone.');
+      }
+    }
+
+    function getClubById(id) {
+      return state.clubs.find(c => c.id === id);
+    }
+
+    function calculateStandings() {
+      const map = {};
+      state.clubs.forEach(c => {
+        map[c.id] = {
+          id: c.id,
+          name: c.name,
+          played: 0,
+          win: 0,
+          draw: 0,
+          loss: 0,
+          gf: 0,
+          ga: 0,
+          gd: 0,
+          pts: 0,
+          form: []
+        };
+      });
+
+      const sortedMatches = [...state.matches].sort((a, b) => a.week - b.week);
+      sortedMatches.forEach(m => {
+        if (m.homeScore === null || m.awayScore === null) return;
+        const h = map[m.homeId];
+        const a = map[m.awayId];
+        if (!h || !a) return;
+
+        const hs = Number(m.homeScore);
+        const as = Number(m.awayScore);
+
+        h.played++; a.played++;
+        h.gf += hs; h.ga += as;
+        a.gf += as; a.ga += hs;
+
+        if (hs > as) {
+          h.win++; h.pts += 3; h.form.push('W');
+          a.loss++; a.form.push('L');
+        } else if (hs < as) {
+          a.win++; a.pts += 3; a.form.push('W');
+          h.loss++; h.form.push('L');
+        } else {
+          h.draw++; h.pts += 1; h.form.push('D');
+          a.draw++; a.pts += 1; a.form.push('D');
+        }
+      });
+
+      return Object.values(map).map(row => {
+        row.gd = row.gf - row.ga;
+        row.form = row.form.slice(-5);
+        return row;
+      }).sort((a, b) => {
+        if (b.pts !== a.pts) return b.pts - a.pts;
+        if (b.gd !== a.gd) return b.gd - a.gd;
+        if (b.gf !== a.gf) return b.gf - a.gf;
+        return a.name.localeCompare(b.name);
+      });
+    }
+
+    function renderStats(standings) {
+      document.getElementById('statClubs').textContent = state.clubs.length;
+      document.getElementById('statMatches').textContent = state.matches.length;
+      const played = state.matches.filter(m => m.homeScore !== null && m.awayScore !== null).length;
+      document.getElementById('statPlayed').textContent = played;
+      document.getElementById('statLeader').textContent = standings.length ? standings[0].name : '-';
+    }
+
+    function renderStandings() {
+      const standings = calculateStandings();
+      renderStats(standings);
+      const tbody = document.getElementById('standingsTableBody');
+      const total = standings.length;
+
+      tbody.innerHTML = standings.map((row, idx) => {
+        const rank = idx + 1;
+        let rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+        let borderLeft = 'border-l-4 border-l-transparent';
+        let rankBadge = 'bg-slate-200 text-slate-800';
+        if (rank <= 4) {
+          rowBg = idx % 2 === 0 ? 'bg-emerald-50/80' : 'bg-emerald-50';
+          borderLeft = 'border-l-4 border-l-emerald-600';
+          rankBadge = 'bg-emerald-600 text-white';
+        } else if (total >= 6 && rank > total - 3) {
+          rowBg = idx % 2 === 0 ? 'bg-rose-50/80' : 'bg-rose-50';
+          borderLeft = 'border-l-4 border-l-rose-600';
+          rankBadge = 'bg-rose-600 text-white';
+        }
+
+        const formHtml = row.form.length
+          ? row.form.map(r => {
+              const label = r === 'W' ? 'M' : r === 'D' ? 'S' : 'K';
+              const cls = r === 'W' ? 'badge-w' : r === 'D' ? 'badge-d' : 'badge-l';
+              return `<span class="inline-flex items-center justify-center w-5 h-5 rounded text-[10px] font-extrabold ${cls}">${label}</span>`;
+            }).join('')
+          : `<span class="text-xs font-semibold text-slate-400">-</span>`;
+
+        return `
+          <tr class="${rowBg} ${borderLeft} hover:bg-blue-50/60 transition">
+            <td class="py-3 px-3 text-center">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-xs font-extrabold ${rankBadge}">${rank}</span>
+            </td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br ${getClubColor(row.name)} text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-sm">
+                  ${getClubInitials(row.name)}
+                </div>
+                <span class="font-extrabold text-slate-900 whitespace-nowrap">${escapeHtml(row.name)}</span>
+              </div>
+            </td>
+            <td class="py-3 px-2 text-center font-bold text-slate-800">${row.played}</td>
+            <td class="py-3 px-2 text-center font-bold text-emerald-700">${row.win}</td>
+            <td class="py-3 px-2 text-center font-bold text-amber-700">${row.draw}</td>
+            <td class="py-3 px-2 text-center font-bold text-rose-700">${row.loss}</td>
+            <td class="py-3 px-2 text-center font-semibold text-slate-700">${row.gf}</td>
+            <td class="py-3 px-2 text-center font-semibold text-slate-700">${row.ga}</td>
+            <td class="py-3 px-2 text-center font-extrabold ${row.gd > 0 ? 'text-emerald-700' : row.gd < 0 ? 'text-rose-700' : 'text-slate-700'}">${row.gd > 0 ? '+' + row.gd : row.gd}</td>
+            <td class="py-3 px-3 text-center font-black text-base text-blue-900 bg-blue-100/80">${row.pts}</td>
+            <td class="py-3 px-3">
+              <div class="flex items-center justify-center gap-1">${formHtml}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function populateWeekSelectors() {
+      const sel = document.getElementById('weekSelector');
+      const modalSel = document.getElementById('matchWeekInput');
+      const opts = Array.from({ length: 19 }, (_, i) => `<option value="${i + 1}">Pekan ${i + 1}</option>`).join('');
+      sel.innerHTML = opts;
+      sel.value = String(currentWeek);
+      modalSel.innerHTML = opts;
+    }
+
+    function selectWeek(week) {
+      currentWeek = Math.max(1, Math.min(19, Number(week) || 1));
+      document.getElementById('weekSelector').value = String(currentWeek);
+      renderSchedule();
+    }
+
+    function changeWeek(delta) {
+      selectWeek(currentWeek + delta);
+    }
+
+    function renderSchedule() {
+      document.getElementById('weekBadgeNumber').textContent = 'P' + currentWeek;
+      document.getElementById('scheduleHeading').textContent = 'JADWAL PEKAN ' + currentWeek;
+      const matches = state.matches.filter(m => Number(m.week) === Number(currentWeek));
+      document.getElementById('weekMatchCount').textContent = matches.length + ' Laga';
+
+      const container = document.getElementById('matchesList');
+      if (!matches.length) {
+        container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-500 text-sm font-medium">Belum ada jadwal di Pekan ${currentWeek}. Klik "Tambah Jadwal" untuk menambahkan.</div>`;
+        return;
+      }
+
+      container.innerHTML = matches.map(m => {
+        const home = getClubById(m.homeId);
+        const away = getClubById(m.awayId);
+        const homeName = home ? home.name : 'Klub Terhapus';
+        const awayName = away ? away.name : 'Klub Terhapus';
+        const hasScore = m.homeScore !== null && m.awayScore !== null;
+
+        return `
+          <div class="rounded-xl border-2 ${hasScore ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/60'} p-3.5 sm:p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br ${getClubColor(homeName)} text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-sm">
+                  ${getClubInitials(homeName)}
+                </div>
+                <span class="club-name-text text-xs sm:text-sm font-extrabold text-slate-900 leading-tight break-words">${escapeHtml(homeName)}</span>
+              </div>
+
+              <button onclick="openScoreModal('${m.id}')" class="px-3.5 py-2 rounded-lg font-black text-sm shrink-0 transition shadow-sm ${hasScore ? 'bg-slate-900 text-white hover:bg-blue-700' : 'bg-white text-slate-700 border-2 border-slate-300 hover:border-blue-600 hover:text-blue-700'}">
+                ${hasScore ? `${m.homeScore} - ${m.awayScore}` : 'VS'}
+              </button>
+
+              <div class="flex items-center justify-end gap-2.5 min-w-0 flex-1 text-right">
+                <span class="club-name-text text-xs sm:text-sm font-extrabold text-slate-900 leading-tight break-words">${escapeHtml(awayName)}</span>
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br ${getClubColor(awayName)} text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 shadow-sm">
+                  ${getClubInitials(awayName)}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/80">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider ${hasScore ? 'text-emerald-700' : 'text-slate-500'}">
+                ${hasScore ? 'SELESAI' : 'BELUM DIMAINKAN'}
+              </span>
+              <div class="export-hide flex items-center gap-1.5">
+                <button onclick="openScoreModal('${m.id}')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-100 text-blue-800 hover:bg-blue-200 transition">
+                  ${hasScore ? 'Revisi Skor' : 'Input Skor'}
+                </button>
+                <button onclick="openMatchModal('${m.id}')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-200 text-slate-800 hover:bg-slate-300 transition">
+                  Edit Jadwal
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderClubs() {
+      const grid = document.getElementById('clubsGrid');
+      grid.innerHTML = state.clubs.map((c, idx) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 card-shadow flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${getClubColor(c.name)} text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+              ${getClubInitials(c.name)}
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.name)}</p>
+              <p class="text-[11px] text-slate-500 font-semibold">Klub #${idx + 1}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openClubModal('${c.id}')" title="Edit Klub" class="p-2 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button onclick="deleteClub('${c.id}')" title="Hapus Klub" class="p-2 rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function switchTab(tab) {
+      ['standings', 'schedule', 'clubs', 'settings'].forEach(t => {
+        document.getElementById('section-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.className = 'tab-active inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition';
+        } else {
+          btn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition';
+        }
+      });
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openScoreModal(matchId) {
+      const m = state.matches.find(x => x.id === matchId);
+      if (!m) return;
+      const home = getClubById(m.homeId);
+      const away = getClubById(m.awayId);
+      document.getElementById('scoreMatchId').value = m.id;
+      document.getElementById('scoreMatchWeekLabel').textContent = 'Pekan ' + m.week;
+      document.getElementById('scoreHomeName').textContent = home ? home.name : 'Home';
+      document.getElementById('scoreAwayName').textContent = away ? away.name : 'Away';
+      document.getElementById('scoreHomeInput').value = m.homeScore !== null ? m.homeScore : '';
+      document.getElementById('scoreAwayInput').value = m.awayScore !== null ? m.awayScore : '';
+      openModal('scoreModal');
+    }
+
+    function submitScore() {
+      const id = document.getElementById('scoreMatchId').value;
+      const hs = document.getElementById('scoreHomeInput').value;
+      const as = document.getElementById('scoreAwayInput').value;
+      if (hs === '' || as === '') return showToast('Isi skor kedua tim terlebih dahulu.');
+      const m = state.matches.find(x => x.id === id);
+      if (!m) return;
+      m.homeScore = Math.max(0, parseInt(hs, 10));
+      m.awayScore = Math.max(0, parseInt(as, 10));
+      saveLocalState();
+      renderAll();
+      closeModal('scoreModal');
+      showToast('Skor disimpan & klasemen otomatis diperbarui!');
+    }
+
+    function clearMatchScore() {
+      const id = document.getElementById('scoreMatchId').value;
+      const m = state.matches.find(x => x.id === id);
+      if (!m) return;
+      m.homeScore = null;
+      m.awayScore = null;
+      saveLocalState();
+      renderAll();
+      closeModal('scoreModal');
+      showToast('Skor dihapus.');
+    }
+
+    function openMatchModal(matchId = '') {
+      const clubOpts = state.clubs.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      document.getElementById('matchHomeInput').innerHTML = clubOpts;
+      document.getElementById('matchAwayInput').innerHTML = clubOpts;
+
+      if (matchId) {
+        const m = state.matches.find(x => x.id === matchId);
+        if (!m) return;
+        document.getElementById('matchModalTitle').textContent = 'Edit Jadwal Pertandingan';
+        document.getElementById('editMatchId').value = m.id;
+        document.getElementById('matchWeekInput').value = String(m.week);
+        document.getElementById('matchHomeInput').value = m.homeId;
+        document.getElementById('matchAwayInput').value = m.awayId;
+        document.getElementById('deleteMatchBtn').classList.remove('hidden');
+      } else {
+        document.getElementById('matchModalTitle').textContent = 'Tambah Jadwal Pertandingan';
+        document.getElementById('editMatchId').value = '';
+        document.getElementById('matchWeekInput').value = String(currentWeek);
+        if (state.clubs.length >= 2) {
+          document.getElementById('matchHomeInput').value = state.clubs[0].id;
+          document.getElementById('matchAwayInput').value = state.clubs[1].id;
+        }
+        document.getElementById('deleteMatchBtn').classList.add('hidden');
+      }
+      openModal('matchModal');
+    }
+
+    function saveMatch() {
+      const id = document.getElementById('editMatchId').value;
+      const week = parseInt(document.getElementById('matchWeekInput').value, 10);
+      const homeId = document.getElementById('matchHomeInput').value;
+      const awayId = document.getElementById('matchAwayInput').value;
+
+      if (homeId === awayId) return showToast('Klub kandang dan tandang tidak boleh sama.');
+
+      if (id) {
+        const m = state.matches.find(x => x.id === id);
+        if (m) {
+          m.week = week;
+          m.homeId = homeId;
+          m.awayId = awayId;
+        }
+        showToast('Jadwal berhasil diperbarui.');
+      } else {
+        state.matches.push({ id: uid('m'), week, homeId, awayId, homeScore: null, awayScore: null });
+        showToast('Pertandingan baru ditambahkan.');
+      }
+
+      currentWeek = week;
+      document.getElementById('weekSelector').value = String(currentWeek);
+      saveLocalState();
+      renderAll();
+      closeModal('matchModal');
+    }
+
+    function deleteCurrentMatch() {
+      const id = document.getElementById('editMatchId').value;
+      if (!id) return;
+      state.matches = state.matches.filter(m => m.id !== id);
+      saveLocalState();
+      renderAll();
+      closeModal('matchModal');
+      showToast('Jadwal berhasil dihapus.');
+    }
+
+    function openClubModal(clubId = '') {
+      if (clubId) {
+        const c = getClubById(clubId);
+        if (!c) return;
+        document.getElementById('clubModalTitle').textContent = 'Edit Nama Klub';
+        document.getElementById('editClubId').value = c.id;
+        document.getElementById('clubNameInput').value = c.name;
+      } else {
+        document.getElementById('clubModalTitle').textContent = 'Tambah Klub Baru';
+        document.getElementById('editClubId').value = '';
+        document.getElementById('clubNameInput').value = '';
+      }
+      openModal('clubModal');
+    }
+
+    function saveClub() {
+      const id = document.getElementById('editClubId').value;
+      const name = document.getElementById('clubNameInput').value.trim();
+      if (!name) return showToast('Nama klub tidak boleh kosong.');
+
+      if (id) {
+        const c = getClubById(id);
+        if (c) c.name = name;
+        showToast('Nama klub berhasil diperbarui.');
+      } else {
+        state.clubs.push({ id: uid('club'), name });
+        showToast('Klub baru berhasil ditambahkan.');
+      }
+
+      saveLocalState();
+      renderAll();
+      closeModal('clubModal');
+    }
+
+    function deleteClub(clubId) {
+      const c = getClubById(clubId);
+      if (!c) return;
+      if (!confirm(`Hapus klub "${c.name}" beserta semua jadwal pertandingannya?`)) return;
+      state.clubs = state.clubs.filter(x => x.id !== clubId);
+      state.matches = state.matches.filter(m => m.homeId !== clubId && m.awayId !== clubId);
+      saveLocalState();
+      renderAll();
+      showToast('Klub berhasil dihapus.');
+    }
+
+    // Export Gambar HD via Off-screen Clone (nama klub 100% utuh, tidak terpotong di HP maupun desktop)
+    async function exportElementAsImage(elementId, filename) {
+      const sourceEl = document.getElementById(elementId);
+      if (!sourceEl) return;
+      showToast('Menyiapkan gambar HD...');
+
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.background = '#ffffff';
+      wrapper.style.zIndex = '-1';
+
+      const clone = sourceEl.cloneNode(true);
+      clone.classList.add('exporting-hd');
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
+
+      try {
+        await new Promise(r => setTimeout(r, 120));
+        const canvas = await html2canvas(clone, {
+          scale: 2.5,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          logging: false,
+          width: clone.scrollWidth,
+          height: clone.scrollHeight,
+          windowWidth: 1200
+        });
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Gambar HD berhasil diunduh!');
+      } catch (err) {
+        showToast('Gagal membuat gambar.');
+      } finally {
+        document.body.removeChild(wrapper);
+      }
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'backup-liga-efootball.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh.');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.clubs) && Array.isArray(parsed.matches)) {
+            state = parsed;
+            saveLocalState();
+            renderAll();
+            showToast('Data JSON berhasil diimpor.');
+          } else {
+            showToast('Format JSON tidak valid.');
+          }
+        } catch (err) {
+          showToast('File JSON rusak.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function regenerateSchedule() {
+      if (!confirm('Buat ulang jadwal otomatis Pekan 1–19? Semua skor saat ini akan direset.')) return;
+      state.matches = generateRoundRobin(state.clubs);
+      saveLocalState();
+      renderAll();
+      showToast('Jadwal Pekan 1–19 berhasil dibuat ulang.');
+    }
+
+    function resetAllData() {
+      if (!confirm('Reset seluruh data kembali ke 20 klub awal dari file LIGA EFOOTBALL.xlsx?')) return;
+      state = createInitialState();
+      saveLocalState();
+      renderAll();
+      showToast('Data berhasil direset.');
+    }
+
+    function copyGasSnippet() {
+      const text = document.getElementById('gasCodeSnippet').textContent;
+      navigator.clipboard.writeText(text).then(() => showToast('Kode.gs berhasil disalin!'));
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function renderAll() {
+      renderStandings();
+      renderSchedule();
+      renderClubs();
+    }
+
+    loadLocalState();
+    populateWeekSelectors();
+    document.getElementById('gasUrlInput').value = getGasUrl();
+    renderAll();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
